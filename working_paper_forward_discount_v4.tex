@@ -1,0 +1,248 @@
+\documentclass[11pt,a4paper]{article}
+\pagestyle{empty}
+\usepackage[spanish,english]{babel}
+\selectlanguage{english}
+\spanishdecimal{.}
+\usepackage[utf8]{inputenc}
+\usepackage{ragged2e}
+\usepackage{pdfpages}
+\usepackage{xparse}
+\DeclareGraphicsExtensions{.pdf,.png,.jpg}
+\usepackage[rmargin=2.54cm,lmargin=2.54cm,top=2.54cm,bottom=2.54cm]{geometry}
+\usepackage{graphicx}
+\usepackage{mathtools}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{enumerate}
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{upgreek}
+\usepackage{dsfont}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{color}
+\usepackage{apacite}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\lhead{Prepared for SAET 2026}
+\rhead{Prepayable Loan Valuation}
+\rfoot{\thepage}
+\cfoot{Universidad Nacional de Colombia}
+
+\title{Time Partitioning in HJM Trees for Prepayable Fixed-Rate Loans}
+\author{Joan Sebastian Robles Fajardo\footnote{M.Sc. student in Actuarial Science and Finance, Universidad Nacional de Colombia.}}
+\date{\today}
+
+\begin{document}
+\maketitle\thispagestyle{fancy}
+
+\begin{abstract}
+Fixed-rate loans with prepayment rights expose banks to nonlinear interest-rate risk. When market rates fall, borrowers can refinance and repay high-coupon loans precisely when those contracts are most valuable to the lender. The result is negative convexity: asset duration shortens in falling-rate environments and extends when rates rise. Prepayable credit portfolios are therefore closer to interest-rate derivatives than to standard fixed-income instruments, since their value depends on the yield curve and on borrowers' stopping decisions.
+
+This paper studies the valuation of prepayable amortizing loans in a one-factor Heath--Jarrow--Morton framework. HJM is natural here because the prepayment option is written on the term structure rather than on a single short rate. A linear maturity-dependent volatility structure yields an explicit no-arbitrage drift, while keeping the model analytically transparent. Loan values are computed by backward induction on a non-recombining forward-rate tree with rational exercise.
+
+The paper focuses on how to allocate a limited number of time steps in the tree. Uniform partitions are compared with non-uniform alternatives across loan maturities, contract rates, and tree sizes. The results show that partitions concentrated around economically relevant exercise regions improve valuation accuracy, especially for medium- and long-term loans. The reason is simple: prepayment incentives are uneven over time and tend to matter most when outstanding balances remain large and refinancing is active.
+\end{abstract}
+
+\noindent\textbf{Keywords:} prepayment; HJM model; callable loans; mortgage convexity; non-recombining trees; bank hedging.
+
+\section{Introduction}
+
+A standard fixed-rate loan generates a deterministic payment schedule and can therefore be valued directly. Once prepayment is introduced, valuation becomes more difficult. The instrument is a loan combined with a refinancing right held by the borrower. When rates fall, the borrower can return principal and replace an expensive loan with a cheaper one. The lender then loses the high-coupon cash flows. When rates rise, the borrower usually stays. The lender keeps the asset, but its value has fallen. This is the negative convexity of callable fixed income. In a bank, it is also a balance-sheet problem: the duration of the asset book changes exactly when hedges are under stress.
+
+A bank that hedges a fixed-rate credit book with swaps mainly controls local duration. Prepayment risk remains in the loan cash flows themselves. When rates fall, borrowers refinance, balances return earlier than expected, and the asset side shrinks while the hedge continues to reflect the original exposure. Valuing the prepayment option gives the bank prepayment-adjusted duration, convexity, and stress-test measures for refinancing waves.
+
+Prepayment rights are not exclusive to a single mortgage market. Several countries allow or explicitly protect early repayment of consumer and mortgage credit, making negative convexity a recurring problem for banks and fixed-income investors. The Danish callable mortgage market is one of the clearest examples because prepayment rights are deeply embedded in the structure of mortgage bonds and actively reflected in market prices \citep{Frankel2004,FagerfjallHu2024}. Similar refinancing rights also exist in other jurisdictions. In Colombia, for example, Ley 1555 de 2012 grants borrowers the right to prepay consumer and mortgage loans without penalties in many cases, increasing the relevance of refinancing incentives for banks and credit institutions.
+
+This working paper is part of a broader research project developed for the author's master's thesis. The broader project studies time partitioning in HJM trees for prepayment valuation. The present version is theoretical and computational. It uses a transparent one-factor specification to isolate the numerical role of the time partition in a non-recombining tree. Loan-level data, empirical calibration, and borrower heterogeneity enter the next stage of the thesis.
+
+This paper studies the allocation of time steps in non-recombining HJM trees for prepayable amortizing loans. With $N$ exercise dates, a binary non-recombining tree has $2^N$ terminal paths and $2^{N+1}-1$ total nodes. If each node carries a forward-rate vector with $M$ maturity points, direct valuation has cost of order $O(M2^N)$, before calibration or portfolio aggregation. The tree cannot simply match every contractual payment date. A valuation method must decide which dates deserve resolution.
+
+The paper links that numerical choice to the economics of prepayment. Borrower exercise is concentrated in regions where three objects coincide: large outstanding balances, strong refinancing incentives, and a continuation value close to the prepayment value. The numerical exercise compares 15-step non-recombining trees with a 30-step benchmark over contract lengths from 30 to 360 monthly payments. It shows that early-loaded and exercise-loaded partitions reduce valuation error relative to uniform partitions in the medium- and long-maturity loans where the prepayment option is most active.
+
+\section{Related Literature}
+
+The starting point is the Heath--Jarrow--Morton framework of \citet{HeathJarrowMorton1992}, where the entire forward-rate curve is modeled directly under no-arbitrage restrictions. HJM models describe the dynamics of the term structure itself, making them natural tools for contracts whose value depends on refinancing incentives along the yield curve. The original HJM contribution generated work on tractable finite-dimensional representations and numerical implementations, including \citet{Jeffrey1995} and \citet{ChiarellaKwon2003}. Factor-HJM approaches such as \citet{LyashenkoGoncharov2023} and the Danish callable mortgage application in \citet{FagerfjallHu2024} are close in spirit to this project.
+
+The valuation of mortgage-style prepayment options has its own long literature. \citet{DunnMcConnell1981} provide an early contingent-claims approach to mortgage-backed securities. \citet{Stanton1995} introduces transaction costs and household heterogeneity into mortgage valuation. \citet{DowningStantonWallace2005} incorporate housing-market conditions. More recent empirical work connects refinancing to household behavior and monetary transmission, including \citet{AgarwalDriscollLaibson2008} and \citet{BerajaFusterHurstVavra2019}.
+
+The numerical side is equally important. Flexible HJM dynamics rarely recombine naturally in discrete time. \citet{HeathJarrowMorton1990} discuss discrete-time approximations to HJM dynamics. \citet{AminBodurtha1995} analyze American-style valuation under stochastic interest rates and show that discretization choices can materially affect numerical accuracy. The working paper of \citet{Radhakrishnan} is particularly close in spirit because it studies convergence properties of non-recombining HJM trees in interest-rate derivative pricing.
+
+A parallel literature proposes alternative fixed-income implementations that trade flexibility for tractability. The Hull--White model \citep{HullWhite1990} achieves recombination through Gaussian short-rate dynamics. The Black--Karasinski model \citep{BlackKarasinski1991} uses lognormal short-rate dynamics. The LIBOR Market Model \citep{BraceGatarekMusiela1997} evolves observable forward rates directly. Relative to these approaches, HJM remains attractive for callable credit because it gives direct control over yield-curve volatility structures.
+
+\section{Model}
+
+Let $f(t,\tau)$ be the forward rate at date $t$ for maturity $\tau$. Under the risk-neutral measure,
+\begin{equation}
+df(t,\tau)=\alpha(t,\tau)dt+\sigma(t,\tau)dW_t.
+\end{equation}
+The HJM drift restriction is
+\begin{equation}
+\alpha(t,\tau)=\sigma(t,\tau)\int_0^\tau \sigma(t,u)\,du .
+\end{equation}
+The volatility in the numerical exercise is
+\begin{equation}
+\sigma(\tau)=\nu\left(1+\lambda\frac{\tau}{\bar{\tau}}\right),\qquad
+1+\lambda\frac{\tau}{\bar{\tau}}>0.
+\end{equation}
+The no-arbitrage drift is
+\begin{equation}
+\alpha(\tau)=
+\nu^2
+\left(1+\lambda\frac{\tau}{\bar{\tau}}\right)
+\left(\tau+\frac{\lambda}{2\bar{\tau}}\tau^2\right).
+\end{equation}
+
+\paragraph{Proposition 1.}
+For the linear volatility above, the drift above is the HJM risk-neutral drift.
+
+\emph{Proof.}
+Substitute the volatility into the HJM drift condition and integrate. \hfill $\square$
+
+\section{Valuation Method}
+
+The valuation is performed by backward induction on a binary HJM tree. The time grid is chosen first. It does not need to coincide with the monthly contractual payment dates. Each tree interval aggregates all scheduled payments falling between two consecutive tree dates. This separation is important because the loan may have hundreds of monthly payments, while the tree can support only a small number of exercise dates.
+
+For each loan, the contractual cash-flow schedule is computed from the principal, the fixed contract rate, and the number of monthly payments. The loan has principal $P$, effective annual contract rate $c$, and $M$ monthly payments. The monthly annuity is
+\begin{equation}
+A=P\frac{r_m}{1-(1+r_m)^{-M}},\qquad r_m=(1+c)^{1/12}-1.
+\end{equation}
+
+Discounting uses the full simulated forward curve, not only the first short-rate point. Given a node $n$ at time $t_k$, the discount factor for a cash flow paid at $t_k+s$ is
+\begin{equation}
+P_n(t_k,t_k+s)=
+\exp\left(-\int_0^s f_n(t_k,u)\,du\right).
+\end{equation}
+The scheduled payments inside the interval $[t_k,t_{k+1}]$ are discounted one by one:
+\begin{equation}
+PV_k^{cf}(n)=
+\sum_{m\in \mathcal{M}_k}
+A\exp\left(-\int_0^{(m-t_k)} f_n(t_k,u)\,du\right).
+\end{equation}
+The continuation value at the next tree date is discounted with
+\begin{equation}
+D_k(n)=
+\exp\left(-\int_0^{\Delta t_k} f_n(t_k,u)\,du\right).
+\end{equation}
+
+The non-prepayable loan is valued first:
+\begin{equation}
+V^N_k(n)=PV_k^{cf}(n)+D_k(n)\left(\frac{1}{2}V^N_{k+1}(n^u)+\frac{1}{2}V^N_{k+1}(n^d)\right).
+\end{equation}
+The prepayable loan adds the borrower's stopping decision. With refinancing friction $\kappa$, the prepayment value is $(1+\kappa)B_k$. The lender value is
+\begin{equation}
+V^C_k(n)=
+\min\left\{(1+\kappa)B_k,\,
+PV_k^{cf}(n)+D_k(n)\left(\frac{1}{2}V^C_{k+1}(n^u)+\frac{1}{2}V^C_{k+1}(n^d)\right)
+\right\}.
+\end{equation}
+Before the lockout date, only continuation is allowed. The embedded option value is $V^N_0-V^C_0$.
+
+\section{Numerical Results}
+
+The exercise uses contract lengths from 30 to 360 monthly payments, in increments of 30 months. It uses thirteen contract rates between 3.0 and 6.5 percent, five time partitions, and a 30-step benchmark. The benchmark is a 30-step uniform tree. The tests use 15-step non-recombining trees with different partitions. All discounting is computed from integrals of the forward curve.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.76\textwidth]{fig_01_initial_forward_curve.png}
+\caption{Synthetic initial forward curve.}
+\label{fig:f0}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.76\textwidth]{fig_02_sigma_alpha.png}
+\caption{Linear volatility and HJM no-arbitrage drift.}
+\label{fig:sigma}
+\end{figure}
+
+Figure \ref{fig:mechanics} shows the mechanics of the time partitions for a 360-month loan with 15 tree steps. Uniform spacing assigns similar month blocks to all intervals. Early-loaded and exercise-loaded grids make the first intervals short and the later intervals long, so more exercise dates are placed near origination. Late-loaded grids use large early intervals and reserve precision for the back end of the loan. Middle-loaded grids place the shortest intervals around the middle of the contract.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.78\textwidth]{fig_03_partition_mechanics.png}
+\caption{Months covered by each interval under alternative 15-step partitions.}
+\label{fig:mechanics}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{fig_04_option_value_heatmap_30.png}
+\caption{Prepayment option value in the 30-step benchmark.}
+\label{fig:optionvalue}
+\end{figure}
+
+The grid comparison is the main result. Figure \ref{fig:bestmesh} shows the best 15-step partition for each rate-tenor pair, using the 30-step benchmark as reference. For short loans, especially 30 and 60 payments, differences across partitions are smaller and the winner changes more often. For medium maturities, early-loaded and exercise-loaded meshes become more competitive. For longer contracts, from 240 to 360 payments, early convexity remains important, but the winner depends more on the coupon because long-horizon rate uncertainty matters along with early refinancing.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{fig_05_best_mesh_map.png}
+\caption{Best 15-step mesh relative to the 30-step benchmark.}
+\label{fig:bestmesh}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.80\textwidth]{fig_06_winner_counts_by_payments.png}
+\caption{Winning 15-step partition across coupons.}
+\label{fig:winners}
+\end{figure}
+
+Figure \ref{fig:meanerror} reports average absolute error across coupons. The error is measured against the 30-step benchmark. The comparison uses the same HJM curve-integral discounting for every mesh.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.80\textwidth]{fig_07_mean_error_by_payments.png}
+\caption{Average 15-step pricing error by tenor.}
+\label{fig:meanerror}
+\end{figure}
+
+Figure \ref{fig:ratio} compares each non-uniform grid with the 15-step uniform grid. Values below one mean that the grid beats uniform. Early-loaded and exercise-loaded partitions reduce error in the main medium- and long-tenor regions. Late-loaded partitions often underperform because they spend tree dates after much of the economically relevant prepayment decision has already occurred.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.78\textwidth]{fig_08_error_ratio_vs_uniform.png}
+\caption{Median error of non-uniform partitions relative to the 15-step uniform grid.}
+\label{fig:ratio}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.78\textwidth]{fig_09_error_by_tenor_case_midcoupon.png}
+\caption{Pricing error by tenor for a mid-coupon loan.}
+\label{fig:case}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{fig_10_exercise_probability_heatmap.png}
+\caption{Exercise probability under the 15-step exercise-loaded tree.}
+\label{fig:exercise}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.78\textwidth]{fig_11_coupon_convexity_180.png}
+\caption{Prepayment caps lender value as contract rates rise.}
+\label{fig:convexity}
+\end{figure}
+
+\section{Conclusion}
+
+The corrected computation gives a sharper message. HJM discounting must use the integral of the simulated forward curve. Once this is imposed, the time-partition result remains economically meaningful. Uniform partitions are a weak default for non-recombining HJM valuation of prepayable amortizing loans once the option is active. They work better when the option is weak, the loan is short, or the exercise boundary is inactive. Once the loan has enough remaining life and the contract rate is high enough for refinancing to matter, uniform spacing spends dates in parts of the contract where little is being learned.
+
+Early-loaded and exercise-loaded partitions place resolution near the early exercise region. In a prepayable amortizing loan, that region matters because balances are still large and refinancing incentives can retire many future payments at once. Late-loaded partitions place precision near the back end of the loan. That design is better suited for products with late exercise, balloon payments, or penalty schedules that delay refinancing. It is poorly aligned with the fixed-rate amortizing loans studied here.
+
+The conclusion is empirical and model-specific. Under a fixed tree budget, the grid should follow the distribution of economic convexity. In this loan, convexity is created by the interaction of remaining balance, refinancing incentives, and the stopping boundary. Those objects are usually front-loaded. The time partition should reflect that shape.
+
+\section{Future Work}
+
+Future work will extend the model in four directions. First, richer HJM specifications should be introduced, especially multi-factor volatility structures capturing level, slope, and curvature movements of the yield curve. Second, the numerical patterns found here should be formalized through convergence results, error bounds, or sufficient conditions linking exercise regions to time partitions.
+
+Third, the model should be calibrated with real yield-curve and loan-level data, including realistic refinancing frictions and observed prepayment behavior. Fourth, the valuation framework should be connected to hedging simulations, comparing swap-based strategies under rate shocks and refinancing waves.
+
+\bibliographystyle{apacite}
+\bibliography{fuentes.bib}
+\end{document}

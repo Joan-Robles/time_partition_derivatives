@@ -1,0 +1,55 @@
+{
+  "runtime_seconds": 2.6856367588043213,
+  "data_file": "simulation_results.pkl",
+  "months_grid": [
+    30,
+    60,
+    90,
+    120,
+    150,
+    180,
+    210,
+    240,
+    270,
+    300,
+    330,
+    360
+  ],
+  "rate_grid": [
+    0.03,
+    0.03292,
+    0.03583,
+    0.03875,
+    0.04167,
+    0.04458,
+    0.0475,
+    0.05042,
+    0.05333,
+    0.05625,
+    0.05917,
+    0.06208,
+    0.065
+  ],
+  "benchmark": "30-step uniform recombining scalar-factor benchmark with forward-curve integral discounting",
+  "tests": "15-step full non-recombining scalar-factor trees with forward-curve integral discounting",
+  "overall_winners": {
+    "early-loaded": 89,
+    "exercise-loaded": 42,
+    "uniform": 21,
+    "middle-loaded": 2,
+    "late-loaded": 2
+  },
+  "mean_errors_all": {
+    "uniform": 0.6754900150707832,
+    "early-loaded": 0.2770938537639323,
+    "exercise-loaded": 0.38297996265377365,
+    "middle-loaded": 1.1875108800656766,
+    "late-loaded": 1.7334484396859704
+  },
+  "median_error_ratio_to_uniform": {
+    "early-loaded": 0.4190913815834327,
+    "exercise-loaded": 0.6456903534259723,
+    "late-loaded": 2.572305165371018,
+    "middle-loaded": 1.7712233252097986
+  }
+}
